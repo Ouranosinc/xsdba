@@ -2089,9 +2089,9 @@ else:
                 ).sim
                 ref = ds.ref
 
-                ref = ref.rename(time="time_cal")
-                hist = hist.rename(time="time_cal")
-                sim = sim.rename(time="time_tgt")
+                ref = ref.chunk({"time": -1}).rename(time="time_cal")
+                hist = hist.chunk({"time": -1}).rename(time="time_cal")
+                sim = sim.chunk({"time": -1}).rename(time="time_tgt")
 
                 if multi_dim:
                     input_core_dims = [
@@ -2116,7 +2116,7 @@ else:
                     output_dtypes=[sim.dtype],
                 ).rename(time_tgt="time")
 
-            # TODO: I tried a group.apply, but had some problems.
+            # TODO: I tried a group.apply, but had some problems. Should retry.
             if group.name == "time":
                 return _wrap_sbck(xr.Dataset(dict(ref=ref, hist=hist, sim=sim)))
             else:
@@ -2125,13 +2125,20 @@ else:
         @staticmethod
         def _apply_sbck(ref, hist, sim, method, fit_needs_sim, **kwargs):
             obj = method(**kwargs)
+            ref_mask, hist_mask, sim_mask = np.isnan(ref), np.isnan(hist), np.isnan(sim)
+            if sim.ndim != 1:
+                # if there is a multi_dim dimension
+                ref_mask, hist_mask, sim_mask = np.any(ref_mask, axis=-1), np.any(hist_mask, axis=-1), np.any(sim_mask, axis=-1)
+            scen = sim.copy()
+            sim = sim[~sim_mask]
             if fit_needs_sim:
-                obj.fit(ref, hist, sim)
+                obj.fit(ref[~ref_mask], hist[~hist_mask], sim)
             else:
-                obj.fit(ref, hist)
-            scen = obj.predict(sim)
+                obj.fit(ref[~ref_mask], hist[~hist_mask])
+            out = obj.predict(sim)
             if sim.ndim == 1:
-                return scen[:, 0]
+                out = out[:, 0]
+            scen[~sim_mask] = out
             return scen
 
     def _parse_sbck_doc(cls):
