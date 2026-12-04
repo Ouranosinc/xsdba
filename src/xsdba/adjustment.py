@@ -2182,7 +2182,7 @@ else:
                 out["time"] = og_time
                 return out.to_dataset(name="scen")
 
-            out = _wrap_sbck(xr.Dataset(dict(ref=ref, hist=hist, sim=sim)), group=group)
+            out = _wrap_sbck(xr.Dataset(dict(ref=ref.chunk({"time": -1}), hist=hist.chunk({"time": -1}), sim=sim.chunk({"time": -1}))), group=group)
             if bulk_tail_correction:
                 nbulk, ntail = bulk_tail_correction
                 out = bulk_tail_adjust(
