@@ -17,6 +17,7 @@ from xarray.core.dataarray import DataArray
 
 from xsdba._adjustment import (
     _preprocess_dataset,
+    bulk_tail_adjust,
     dotc_adjust,
     dqm_adjust,
     dqm_train,
@@ -36,7 +37,7 @@ from xsdba._adjustment import (
     variance_adjust,
     variance_train,
 )
-from xsdba.base import Grouper, ParametrizableWithDataset, parse_group, uses_dask
+from xsdba.base import Grouper, ParametrizableWithDataset, map_groups, parse_group, uses_dask
 from xsdba.formatting import gen_call_string, update_history
 from xsdba.options import EXTRA_OUTPUT, OPTIONS, set_options
 from xsdba.processing import grouped_time_indexes
@@ -2024,6 +2025,52 @@ class MBCn(TrainAdjust):
         return out
 
 
+class BulkTail(Adjust):
+    """
+    Bulk tail adjustment
+
+    Tail of distributions are corrected by the mean correction on an adjacent portion
+    of the bulk of the distribution.
+
+    Parameters
+    ----------
+    nbulk : int
+        Number of bulk points used for the correction.
+    ntail : int
+        Number of points at the lower and upper ends of the distribution to be adjusted.
+    which : {'upper','lower', 'both'}
+        Controls which side (the upper and/or the lower end of the distribution) to adjust. Defaults
+        to both.
+
+    References
+    ----------
+    :cite:cts:`vrac_should_2025`
+    """
+
+    _allow_diff_calendars = True
+    _allow_diff_time_sizes = True
+
+    @classmethod
+    def _adjust(
+        cls,
+        ref: xr.DataArray,
+        hist: xr.DataArray,
+        sim: xr.DataArray,
+        scen: xr.DataArray,
+        *,
+        group: str | Grouper = "time",
+        nbulk: int = 10,
+        ntail: int = 10,
+    ) -> xr.DataArray:
+
+        return bulk_tail_adjust(
+            xr.Dataset({"ref": ref, "hist": hist, "sim": sim, "scen": scen}),
+            group=group,
+            nbulk=nbulk,
+            ntail=ntail,
+        ).scen
+
+
 try:
     import SBCK
 except ImportError:  # noqa: S110
@@ -2048,24 +2095,24 @@ else:
             jitter_over_thresh_upper_bnd: str | None = None,
             # max_tail_factor: float | None = None,
             multi_dim=None,
+            bulk_tail_correction=None,
             **kwargs,
         ):
-            if isinstance(group, str):
-                group = Grouper(group)
-            if isinstance(group, dict):
-                group = Grouper(**group)
-            if group.window != 1:
-                raise NotImplementedError("Group for SBCK must be in ['time', 'time.month', 'time.dayofyear'], without a window.")
-
             fit_needs_sim = "X1" in signature(cls.sbck.fit).parameters
             for k, v in signature(cls.sbck.__init__).parameters.items():
                 if v.default == v.empty and v.kind != v.VAR_KEYWORD and k != "self" and k not in kwargs:
                     raise ValueError(f"Argument {k} is not optional for SBCK method {cls.sbck.__name__}.")
 
-            def _wrap_sbck(ds):
-                # ref_dim = "time"
-                hist_dim, sim_dim = "time", "time"
-                ds0 = xr.Dataset({"ref": ds.ref, "sim": ds.hist})
+            # TODO: move this to _adjustment?
+            @map_groups(reduces=[Grouper.PROP], scen=[])
+            def _wrap_sbck(ds, *, dim):
+                ref, hist, sim = ds.ref, ds.hist, ds.sim
+                og_time = sim.time.copy(deep=True)
+                hist["time"] = ref.time
+                sim["time"] = ref.time
+                dim = [dim] if isinstance(dim, str) else dim
+                ref_dim, hist_dim, sim_dim = dim, dim, dim
+                ds0 = xr.Dataset({"ref": ref, "sim": hist})
                 # add the `dP0, P0_ref, P0_hist, pth` datasets
                 ds0 = _preprocess_dataset(
                     ds0,
@@ -2076,7 +2123,7 @@ else:
                     jitter_over_thresh_upper_bnd=jitter_over_thresh_upper_bnd,
                 )
                 hist = ds0.sim
-                ds0["sim"] = ds.sim
+                ds0["sim"] = sim
                 # remove the `ref` dataset since we already have `P0_ref` and other datasets
                 ds0 = ds0.drop_vars("ref")
                 sim = _preprocess_dataset(
@@ -2087,22 +2134,34 @@ else:
                     jitter_over_thresh_value=jitter_over_thresh_value,
                     jitter_over_thresh_upper_bnd=jitter_over_thresh_upper_bnd,
                 ).sim
-                ref = ds.ref
 
-                ref = ref.chunk({"time": -1}).rename(time="time_cal")
-                hist = hist.chunk({"time": -1}).rename(time="time_cal")
-                sim = sim.chunk({"time": -1}).rename(time="time_tgt")
+                ref_new_dim = "time_cal"
+                hist_new_dim = "time_cal"
+                sim_new_dim = "time_cal"
+
+                ref = ref.chunk({"time": -1})
+                hist = hist.chunk({"time": -1})
+                sim = sim.chunk({"time": -1})
+
+                if len(dim) > 1:
+                    ref = ref.stack({ref_new_dim: ref_dim})
+                    hist = hist.stack({hist_new_dim: hist_dim})
+                    sim = sim.stack({sim_new_dim: sim_dim})
+                else:
+                    ref = ref.rename({ref_dim[0]: ref_new_dim})
+                    hist = hist.rename({hist_dim[0]: hist_new_dim})
+                    sim = sim.rename({sim_dim[0]: sim_new_dim})
 
                 if multi_dim:
                     input_core_dims = [
-                        ("time_cal", multi_dim),
-                        ("time_cal", multi_dim),
-                        ("time_tgt", multi_dim),
+                        (ref_new_dim, multi_dim),
+                        (hist_new_dim, multi_dim),
+                        (sim_new_dim, multi_dim),
                     ]
                 else:
-                    input_core_dims = [("time_cal",), ("time_cal",), ("time_tgt",)]
+                    input_core_dims = [(ref_new_dim,), (hist_new_dim,), (sim_new_dim,)]
 
-                return xr.apply_ufunc(
+                out = xr.apply_ufunc(
                     cls._apply_sbck,
                     ref,
                     hist,
@@ -2114,13 +2173,22 @@ else:
                     dask="parallelized",
                     output_core_dims=[input_core_dims[-1]],
                     output_dtypes=[sim.dtype],
-                ).rename(time_tgt="time")
+                )
 
-            # TODO: I tried a group.apply, but had some problems. Should retry.
-            if group.name == "time":
-                return _wrap_sbck(xr.Dataset(dict(ref=ref, hist=hist, sim=sim)))
-            else:
-                return xr.Dataset(dict(ref=ref, hist=hist, sim=sim)).groupby(group.name).map(_wrap_sbck)
+                if len(dim) > 1:
+                    out = out.unstack()
+                else:
+                    out = out.rename({sim_new_dim: "time"})
+                out["time"] = og_time
+                return out.to_dataset(name="scen")
+
+            out = _wrap_sbck(xr.Dataset(dict(ref=ref, hist=hist, sim=sim)), group=group)
+            if bulk_tail_correction:
+                nbulk, ntail = bulk_tail_correction
+                out = bulk_tail_adjust(
+                    xr.Dataset(dict(ref=ref.copy(), hist=hist.copy(), sim=sim.copy(), scen=out.scen.copy())), nbulk=nbulk, ntail=ntail, group=group
+                )
+            return out
 
         @staticmethod
         def _apply_sbck(ref, hist, sim, method, fit_needs_sim, **kwargs):
@@ -2129,7 +2197,7 @@ else:
             if sim.ndim != 1:
                 # if there is a multi_dim dimension
                 ref_mask, hist_mask, sim_mask = np.any(ref_mask, axis=-1), np.any(hist_mask, axis=-1), np.any(sim_mask, axis=-1)
-            scen = sim.copy()
+            scen = np.full_like(sim, np.nan)
             sim = sim[~sim_mask]
             if fit_needs_sim:
                 obj.fit(ref[~ref_mask], hist[~hist_mask], sim)
