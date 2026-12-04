@@ -73,7 +73,10 @@ def _preprocess_dataset(
         # pick the dataset with the largest number of dimensions
         # keep add_dims on the new datasets
         dim = Grouper.filter_add_dims(dim)
-        ds0 = ds.sim if len(ds.sim.dims) >= len(ds.ref.dims) else ds.ref
+        if "ref" in ds.data_vars:
+            ds0 = ds.sim if len(ds.sim.dims) >= len(ds.ref.dims) else ds.ref
+        else:
+            ds0 = ds.sim
         dummy = xr.full_like(ds0[{d: 0 for d in dim}], np.nan)
         ds = ds.assign(P0_ref=dummy, P0_hist=dummy, pth=dummy)
 
@@ -1723,3 +1726,45 @@ def dotc_adjust(
     scen = scen.unstack().rename("scen")
 
     return scen.to_dataset()
+
+
+def _bulk_tail_adjust0(ref, hist, sim, scen, nbulk, ntail):
+    if nbulk <= 0 or ntail <= 0:
+        raise ValueError("`nbulk` and `ntail` must be positive integers")
+    ref_v, hist_v = ref[np.isfinite(ref)], hist[np.isfinite(hist)]
+    valid = np.flatnonzero(np.isfinite(sim))
+    need = nbulk + 2 * ntail  # bulk block plus both tails must fit
+    if ref_v.size < need or hist_v.size < need or valid.size < 2 * ntail:
+        return scen  # not enough data: leave unchanged
+    refs, hists = np.sort(ref_v), np.sort(hist_v)
+    left_factor = refs[ntail : ntail + nbulk].mean() - hists[ntail : ntail + nbulk].mean()
+    right_factor = refs[-ntail - nbulk : -ntail].mean() - hists[-ntail - nbulk : -ntail].mean()
+    if not (np.isfinite(left_factor) and np.isfinite(right_factor)):
+        return scen
+
+    valid_ordered_idxs = np.argsort(sim)[: sim.size - np.isnan(sim).sum()]
+    left_idx, right_idx = valid_ordered_idxs[:ntail], valid_ordered_idxs[-ntail:]  # smallest / largest sim values
+    scen0 = scen.copy()
+    scen0[left_idx] = sim[left_idx] + left_factor
+    scen0[right_idx] = sim[right_idx] + right_factor
+    return scen0
+
+
+# TODO: this is a bit unorthodox, having variables (ref,hist,sim,scen)
+@map_groups(reduces=[Grouper.PROP], scen=[])
+def bulk_tail_adjust(ds, nbulk, ntail, *, dim):
+    dim = [dim] if isinstance(dim, str) else dim
+    return xr.apply_ufunc(
+        _bulk_tail_adjust0,
+        ds.ref,
+        ds.hist,
+        ds.sim,
+        ds.scen,
+        input_core_dims=[dim] * 4,
+        kwargs={"nbulk": nbulk, "ntail": ntail},
+        vectorize=True,
+        keep_attrs=True,
+        dask="parallelized",
+        output_core_dims=[dim],
+        output_dtypes=[ds.scen.dtype],
+    ).to_dataset(name="scen")
