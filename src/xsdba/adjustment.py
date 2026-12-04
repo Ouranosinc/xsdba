@@ -2139,10 +2139,6 @@ else:
                 hist_new_dim = "time_cal"
                 sim_new_dim = "time_cal"
 
-                ref = ref.chunk({"time": -1})
-                hist = hist.chunk({"time": -1})
-                sim = sim.chunk({"time": -1})
-
                 if len(dim) > 1:
                     ref = ref.stack({ref_new_dim: ref_dim})
                     hist = hist.stack({hist_new_dim: hist_dim})
@@ -2151,6 +2147,10 @@ else:
                     ref = ref.rename({ref_dim[0]: ref_new_dim})
                     hist = hist.rename({hist_dim[0]: hist_new_dim})
                     sim = sim.rename({sim_dim[0]: sim_new_dim})
+
+                ref = ref.chunk({ref_new_dim: -1})
+                hist = hist.chunk({hist_new_dim: -1})
+                sim = sim.chunk({sim_new_dim: -1})
 
                 if multi_dim:
                     input_core_dims = [
