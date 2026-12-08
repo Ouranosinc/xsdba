@@ -37,8 +37,8 @@ description = "Run tests with pytest under {basepython} with xclim support"
 extras = [
   "dotc",
   "optimization",
-  { replace = "if", condition = "env.EIGEN3  == 'true'", then = "sbck" },
   "xclim"
+  { replace = "if", condition = "env.EIGEN3  == 'true'", then = "sbck", extend = true }
 ]
 deps = [
   { replace = "if", condition = "env.XARRAY_VERSION", then = ["xarray=={env:XARRAY_VERSION}"], extend = true },
@@ -56,7 +56,7 @@ setenv = { PYTEST_ADDOPTS = "--color=yes --numprocesses=logical --durations=10 -
 passenv = ["COVERALLS_*", "EIGEN3", "GITHUB_*", "XARRAY_*", "XCLIM_*"]
 download = true
 dependency_groups = ["test"]
-extras = ["dotc", "optimization", { replace = "if", condition = "env.EIGEN3  == 'true'", then = "sbck" }]
+extras = ["dotc", "optimization", { replace = "if", condition = "env.EIGEN3  == 'true'", then = "sbck", extend = true }]
 deps = [
   { replace = "if", condition = "env.XARRAY_VERSION", then = ["xarray=={env:XARRAY_VERSION}"], extend = true }
 ]
