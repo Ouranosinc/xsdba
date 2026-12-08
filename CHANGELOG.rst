@@ -5,7 +5,7 @@ Changelog
 `Unreleased <https://github.com/Ouranosinc/xsdba>`_ (latest)
 ------------------------------------------------------------
 
-Contributors: Trevor James Smith (:user:`Zeitsperre`).
+Contributors: Trevor James Smith (:user:`Zeitsperre`), Éric Dupuis (:user:`coxipi`).
 
 Changes
 ^^^^^^^
@@ -31,6 +31,7 @@ Internal changes
 * Documentation adjustments:
     * The documentation on ReadTheDocs no longer installs the `dev` dependency group (dependencies were unused). (:pull:`340`).
     * Uniformize the use of latex mathematical operators in mathematical expressions. (:pull:`343`).
+* The `xclim` migration page has been updated to reflect changes made in the recent v1.0 release. (:pull:`344`).
 
 .. _changes_0.8.0:
 
