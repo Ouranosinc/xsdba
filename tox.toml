@@ -37,7 +37,7 @@ description = "Run tests with pytest under {basepython} with xclim support"
 extras = [
   "dotc",
   "optimization",
-  "xclim"
+  "xclim",
   { replace = "if", condition = "env.EIGEN3  == 'true'", then = "sbck", extend = true }
 ]
 deps = [
