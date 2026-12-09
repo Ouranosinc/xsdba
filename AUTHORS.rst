@@ -28,5 +28,6 @@ Contributors [*]_
 * Gabriel Rondeau-Genesse <rondeau-genesse.gabriel@ouranos.ca> `@RondeauG <https://github.com/RondeauG>`_
 * Philippe Roy `@Balinus <https://github.com/Balinus>`_
 * Mark Morrissey `@klemmeri <https://github.com/klemmeri>`_
+* Jean-Baptiste Veslin `@thebaptiste <https://github.com/thebaptiste>`_
 
 .. [*] The contributors list was partially ported from the `xclim` project. Some names might not correspond to any commit in the current repository.
