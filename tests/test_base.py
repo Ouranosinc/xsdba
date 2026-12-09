@@ -5,6 +5,7 @@ import jsonpickle
 import numpy as np
 import pytest
 import xarray as xr
+from packaging.version import Version
 
 from xsdba.base import Grouper, Parametrizable, map_blocks, map_groups
 
@@ -78,6 +79,11 @@ def test_grouper_apply(timeseries, use_dask, group, n):
     da1 = timeseries(np.arange(366), start="2000-01-01")
     da2 = timeseries(np.zeros(366), start="2000-01-01")
     da0 = xr.concat((da1, da2), dim="lat")
+
+    if group == "time.week" and Version(xr.__version__) >= Version("2026.12.0"):
+        with pytest.raises(NotImplementedError):
+            Grouper(group)
+        return
 
     grouper = Grouper(group)
     if not group.startswith("time"):

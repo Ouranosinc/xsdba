@@ -13,6 +13,7 @@ import jsonpickle
 import numpy as np
 import xarray as xr
 from boltons.funcutils import wraps
+from packaging.version import Version
 
 from xsdba.calendar import (
     _MONTHS,
@@ -147,6 +148,10 @@ class Grouper(Parametrizable):
             dim, prop = group.split(".")
         else:
             dim, prop = group, "group"
+
+        if prop == "week" and Version(xr.__version__) >= Version("2026.12.0"):
+            raise NotImplementedError("'week' grouping is no longer supported with modern `xarray` versions.")
+
         freq = (
             {
                 "group": "YS",
