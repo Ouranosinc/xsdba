@@ -14,6 +14,7 @@ Changes
     * ``optimization``: For optional mathematical optmimization libraries.
     * ``xclim``: For compatible version of `xclim`.
 * The unused CLI entrypoint and module (`cli.py`) has been removed. Additionally, dependencies `rich` and `typer` have been made redundant and are no longer core dependencies. (:pull:`340`).
+* ``xsdba.MBCn`` now works with different time sizes for `sim`
 
 Fixes
 ^^^^^
