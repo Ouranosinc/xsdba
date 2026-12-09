@@ -315,7 +315,7 @@ def _npdft_train(ref, hist, rots, quantiles, method, extrap, n_escore, standardi
             ref_q, hist_q = nbu._quantile(ref[iv], quantiles), nbu._quantile(hist[iv], quantiles)
             af_q[ii, iv] = ref_q - hist_q
             af = u._interp_on_quantiles_1D(
-                u._rank_bn(hist[iv]),
+                nbu.nanrank(hist[iv]),
                 quantiles,
                 af_q[ii, iv],
                 method=method,
@@ -453,7 +453,7 @@ def _npdft_adjust(sim, af_q, rots, quantiles, method, extrap):
         # loop over variables
         for iv in range(sim.shape[0]):
             af = u._interp_on_quantiles_1D_multi(
-                u._rank_bn(sim[iv], axis=-1),
+                nbu.nanrank(sim[iv], axis=-1),
                 quantiles,
                 af_q[ii, iv],
                 method=method,
@@ -877,7 +877,7 @@ def qdm_adjust(
                 category=DeprecationWarning,
                 stacklevel=2,
             )
-    sim_q = group.apply(u.rank, ds.sim, main_only=not rank_window, pct=True)
+    sim_q = group.apply(nbu.rank, ds.sim, main_only=not rank_window, pct=True, use_random_tiebreak=False)
     af = u.interp_on_quantiles(
         sim_q,
         ds.quantiles,
@@ -978,6 +978,51 @@ def scaling_adjust(ds: xr.Dataset, *, group, interp, kind) -> xr.Dataset:
     """
     af = u.broadcast(ds.af, ds.sim, group=group, interp=interp)
     scen: xr.DataArray = u.apply_correction(ds.sim, af, kind).rename("scen")
+    out = scen.to_dataset()
+    return out
+
+
+@map_groups(scaling=[Grouper.PROP], offset=[Grouper.PROP])
+def variance_train(ds: xr.Dataset, *, dim) -> xr.Dataset:
+    """
+    VarianceScaling: Train on one group.
+
+    Parameters
+    ----------
+    ds : xr.Dataset
+        Dataset variables:
+            ref : training target
+            hist : training data
+    """
+    ref_dim = Grouper.filter_dim(ds.ref, dim)
+    sim_dim = Grouper.filter_dim(ds.hist, dim)
+    mref = ds.ref.mean(ref_dim)
+    mhist = ds.hist.mean(sim_dim)
+    sref = ds.ref.std(ref_dim)
+    shist = ds.hist.std(sim_dim)
+    # X' = (X-<X>)*σy/σx + <Y> = X*σy/σx + (<Y> - <X>*σy/σx)
+    # scaling  = σy/σx
+    # offset  = (<Y> - <X>*σy/σx)
+    scaling = (sref / shist).rename("scaling")
+    offset = (mref - scaling * mhist).rename("offset")
+    return xr.merge([scaling, offset])
+
+
+@map_blocks(reduces=[Grouper.PROP], scen=[])
+def variance_adjust(ds: xr.Dataset, *, group, interp) -> xr.Dataset:
+    """
+    VarianceScaling: Adjust on one block.
+
+    Parameters
+    ----------
+    ds : xr.Dataset
+        Dataset variables:
+            af : Adjustment factors.
+            sim : Data to adjust.
+    """
+    scaling = u.broadcast(ds.scaling, ds.sim, group=group, interp=interp)
+    offset = u.broadcast(ds.offset, ds.sim, group=group, interp=interp)
+    scen = (scaling * ds.sim + offset).rename("scen")
     out = scen.to_dataset()
     return out
 
@@ -1638,7 +1683,7 @@ def dotc_adjust(
                 hist.loc[{pts_dim: var}] = ds0.sim
                 ds0["sim"] = sim.loc[{pts_dim: var}]
                 # remove the `ref` dataset since we already have `P0_ref` and other datasets
-                ds0 = ds0.drop("ref")
+                ds0 = ds0.drop_vars("ref")
                 sim.loc[{pts_dim: var}] = _preprocess_dataset(ds0, dim=dim, adapt_freq_thresh=thresh).sim
 
     # Drop data added by map_blocks and prepare for apply_ufunc

@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
-import xclim
 
 from xsdba._processing import _adapt_freq
 from xsdba.adjustment import EmpiricalQuantileMapping
@@ -131,14 +130,17 @@ def test_adapt_freq(use_dask, random):
     assert pth.units == "mm d-1"
 
 
+@pytest.mark.requires_xclim
 @pytest.mark.parametrize("use_dask", [True, False])
 def test_adapt_freq_adjust(gosset, use_dask):
+    xcu = pytest.importorskip("xclim.core.units")
+
     past = {"time": slice("1950", "1969")}
     future = {"time": slice("1970", "1989")}
     all_time = {"time": slice("1950", "1989")}
     ref = xr.open_dataset(gosset.fetch("sdba/ahccd_1950-2013.nc")).loc[past].pr.fillna(0)
     sim = xr.open_dataset(gosset.fetch("sdba/CanESM2_1950-2100.nc")).loc[all_time].pr.fillna(0)
-    sim = xclim.core.units.convert_units_to(sim, ref)  # mm/d
+    sim = xcu.convert_units_to(sim, ref)  # mm/d
     sim.loc[{"time": slice("1950", "1965")}] = 0
     sim.loc[{"time": slice("1970", "1980")}] = 0
     sim = jitter_under_thresh(sim, "1 mm/d")
@@ -350,13 +352,14 @@ def test_to_additive_clipping(timeseries):
 def test_to_additive_clipping_float32(timeseries):
     # log
     pr = timeseries(np.array([0]), units="kg m^-2 s^-1").astype(np.float32)
-    prlog = to_additive_space(pr, lower_bound="0 kg m^-2 s^-1", trans="log", clip_next_to_bounds=True)
+    with pytest.warns(DeprecationWarning):
+        prlog = to_additive_space(pr, lower_bound="0 kg m^-2 s^-1", trans="log", clip_next_to_bounds=True)  # type: ignore
     assert np.isfinite(prlog).all()
 
     with xr.set_options(keep_attrs=True):
         pr1 = pr + 1
     lower_bound = "1 kg m^-2 s^-1"
-    prlog2 = to_additive_space(pr1, trans="log", lower_bound=lower_bound, clip_next_to_bounds=True)
+    prlog2 = to_additive_space(pr1, trans="log", lower_bound=lower_bound, clip_next_to_bounds="permissive")
     assert np.isfinite(prlog2).all()
 
     # logit
@@ -366,7 +369,7 @@ def test_to_additive_clipping_float32(timeseries):
         lower_bound="0 %",
         trans="logit",
         upper_bound="100 %",
-        clip_next_to_bounds=True,
+        clip_next_to_bounds="permissive",
     )
     assert np.isfinite(hurslogit).all()
 
@@ -479,7 +482,7 @@ class TestSpectralUtils:
             lam_long=None,
             lam_short=None,
             delta=None,
-            alpha_low_high=[0.9, 0.99],  # dummy value
+            alpha_low_high=(0.9, 0.99),  # dummy value
         ).isel(lon=0)
         # performing dctn & idctn has a small inherent imprecision
         np.testing.assert_allclose(expected, tx_filt.values[0:10], rtol=1e-5)
@@ -499,7 +502,7 @@ class TestSpectralUtils:
             lam_long=None,
             lam_short=None,
             delta=None,
-            alpha_low_high=[0.9, 0.99],  # dummy value
+            alpha_low_high=(0.9, 0.99),  # dummy value
         )
         tx_filt_lam = spectral_filter(
             tx,
@@ -525,7 +528,7 @@ class TestSpectralUtils:
             lam_long=None,
             lam_short=None,
             delta=None,
-            alpha_low_high=[0.9, 0.99],  # dummy value
+            alpha_low_high=(0.9, 0.99),  # dummy value
             mask_func=lambda da, _1, _2: 0 * da + 1,  # identity function, mask =1
         )
         # performing dctn & idctn has a small inherent imprecision
@@ -543,7 +546,7 @@ class TestSpectralUtils:
             lam_long=None,
             lam_short=None,
             delta=None,
-            alpha_low_high=[0.9, 0.99],  # dummy value
+            alpha_low_high=(0.9, 0.99),  # dummy value
             mask_func=lambda da, _1, _2: 0 * da,  # mask =0
         )
         assert ((0 * tx).values == tx_filt.values).all()

@@ -32,6 +32,8 @@ from xsdba._adjustment import (
     qm_adjust,
     scaling_adjust,
     scaling_train,
+    variance_adjust,
+    variance_train,
 )
 from xsdba.base import Grouper, ParametrizableWithDataset, parse_group, uses_dask
 from xsdba.formatting import gen_call_string, update_history
@@ -61,6 +63,7 @@ __all__ = [
     "PrincipalComponents",
     "QuantileDeltaMapping",
     "Scaling",
+    "VarianceScaling",
     "dOTC",
 ]
 
@@ -412,7 +415,7 @@ class Adjust(BaseAdjustment):
 
 
 class EmpiricalQuantileMapping(TrainAdjust):
-    """
+    r"""
     Empirical Quantile Mapping bias-adjustment.
 
     Attributes
@@ -818,7 +821,7 @@ class ExtremeValues(TrainAdjust):
 
     .. math::
 
-        \tau = \left(\frac{1}{f}\frac{S - min(S)}{max(S) - min(S)}\right)^p
+        \tau = \left(\frac{1}{f}\frac{S - \min(S)}{\max(S) - \min(S)}\right)^p
 
     Code based on an internal Matlab source and partly ib the `biascorrect_extremes` function of the julia package
     "ClimateTools.jl" :cite:p:`roy_juliaclimateclimatetoolsjl_2021`.
@@ -904,10 +907,10 @@ class ExtremeValues(TrainAdjust):
     ):
         if frac is None or power is None:
             warn(
-                "No value was provided for the `frac` and/or `power` parameters. Be aware that from v.0.6.1-dev.1, the default values have "
-                "been changed 0.70 and 3, respectively (from 0.25 and 1). If you were relying on the previous defaults, please set these "
-                "parameters explicitly to avoid unexpected results.",
-                FutureWarning,
+                "No value was provided for the `frac` and/or `power` parameters. Be aware that from xsdba v0.6.1, the default values have "
+                "been changed to `0.70` and `3`, respectively (from `0.25` and `1`)."
+                "If you were relying on the previous defaults, please set these parameters explicitly to avoid unexpected results.",
+                UserWarning,
                 stacklevel=2,
             )
             frac = frac or 0.70
@@ -1048,6 +1051,53 @@ class Scaling(TrainAdjust):
             interp=interp,
             kind=self.kind,
         ).scen
+
+
+# TODO: Implement Power Transformation for precipitations? Similar
+class VarianceScaling(TrainAdjust):
+    """
+    Variance scaling bias-adjustment.
+
+    Bias-adjustment method scaling the mean and the variance of variables.
+
+    Parameters
+    ----------
+    Train step:
+
+    group : str or Grouper
+        The grouping information. See :py:class:`xsdba.base.Grouper` for details.
+        Default is "time", meaning a single adjustment group along dimension "time".
+
+    Adjust step:
+
+    interp : {'nearest', 'linear', 'cubic'}
+        The interpolation method to use then interpolating the adjustment factors. Defaults to "nearest".
+
+    References
+    ----------
+    :cite:cts:`teutschbein_bias_2012`
+    """
+
+    _allow_diff_calendars = False
+    _allow_diff_training_times = False
+
+    @classmethod
+    def _train(
+        cls,
+        ref: xr.DataArray,
+        hist: xr.DataArray,
+        *,
+        group: str | Grouper = "time",
+    ):
+        ds = variance_train(xr.Dataset({"ref": ref, "hist": hist}), group=group)
+
+        ds.scaling.attrs.update(long_name="Variance Scaling adjustment factors")
+        ds.offset.attrs.update(long_name="Offset adjustment factors")
+
+        return ds, {"group": group}
+
+    def _adjust(self, sim, interp="nearest"):
+        return variance_adjust(xr.Dataset({"sim": sim, "scaling": self.ds.scaling, "offset": self.ds.offset}), group=self.group, interp=interp).scen
 
 
 class PrincipalComponents(TrainAdjust):
@@ -1456,22 +1506,22 @@ class OTC(Adjust):
     - `normalization = 'standardize'` :
         .. math::
 
-            i_v' = \frac{i_v - mean(i_v)}{std(i_v)} \quad\quad\quad j_v' = \frac{j_v - mean(j_v)}{std(j_v)}
+            i_v' = \frac{i_v - \mathrm{mean}(i_v)}{\mathrm{std}(i_v)} \quad\quad\quad j_v' = \frac{j_v - \mathrm{mean}(j_v)}{\mathrm{std}(j_v)}
 
     - `normalization = 'max_distance'` :
         .. math::
 
-            i_v' = \frac{i_v}{max \{|i_v - j_v|\}} \quad\quad\quad j_v' = \frac{j_v}{max \{|i_v - j_v|\}}
+            i_v' = \frac{i_v}{\max \{|i_v - j_v|\}} \quad\quad\quad j_v' = \frac{j_v}{\max \{|i_v - j_v|\}}
 
         such that
             .. math::
 
-                max \{|i_v' - j_v'|\} = max \{|i_w' - j_w'|\} = 1
+                \max \{|i_v' - j_v'|\} = \max \{|i_w' - j_w'|\} = 1
 
     - `normalization = 'max_value'` :
         .. math::
 
-            i_v' = \frac{i_v}{max\{i_v\}} \quad\quad\quad j_v' = \frac{j_v}{max\{j_v\}}
+            i_v' = \frac{i_v}{\max\{i_v\}} \quad\quad\quad j_v' = \frac{j_v}{\max\{j_v\}}
 
     for variables :math:`v, w`. Default is `'max_distance'`.
 

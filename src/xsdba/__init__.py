@@ -20,20 +20,20 @@
 
 from __future__ import annotations
 import importlib.util
-import warnings
 
 from xsdba import adjustment, base, detrending, processing, units, utils
 
 
-xclim_installed = importlib.util.find_spec("xclim") is not None
-if xclim_installed:
+HAS_XCLIM = bool(importlib.util.find_spec("xclim"))
+if HAS_XCLIM:
     from xsdba import (
         measures,
         properties,
     )
 
 from xsdba.adjustment import *
-from xsdba.base import Grouper, stack_periods, unstack_periods
+from xsdba.base import Grouper
+from xsdba.calendar import stack_periods, unstack_periods
 from xsdba.options import set_options
 from xsdba.processing import stack_variables, unstack_variables
 
@@ -48,4 +48,4 @@ if hasattr(adjustment, "_generate_SBCK_classes"):
 
 __author__ = """Éric Dupuis"""
 __email__ = "dupuis.eric@ouranos.ca"
-__version__ = "0.7.1-dev.1"
+__version__ = "0.8.1-dev.2"

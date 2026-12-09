@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 import pytest
 import xarray as xr
-import xclim
 from scipy.stats import genpareto, norm, uniform
 
 from xsdba import adjustment
@@ -20,9 +19,11 @@ from xsdba.adjustment import (
     PrincipalComponents,
     QuantileDeltaMapping,
     Scaling,
+    VarianceScaling,
     dOTC,
 )
-from xsdba.base import Grouper, stack_periods
+from xsdba.base import Grouper
+from xsdba.calendar import stack_periods
 from xsdba.detrending import PolyDetrend
 from xsdba.options import set_options
 from xsdba.processing import (
@@ -42,13 +43,6 @@ from xsdba.utils import (
     get_correction,
     invert,
 )
-
-
-# Remove when `numpy` v1.x support is dropped
-try:
-    from numpy import trapezoid
-except ImportError:
-    from numpy import trapz as trapezoid  # type: ignore[attr-defined,no-redef]
 
 
 def nancov(X):
@@ -273,6 +267,32 @@ class TestScaling:
         assert "lon" not in scaling.ds
         p = scaling.adjust(sim)
         np.testing.assert_allclose(p.isel(lon=0).transpose(*ref.dims), ref, rtol=1e-2)
+
+
+class TestVarianceScaling:
+    def test_time(self, timelonlatseries, random):
+        kind = ADDITIVE
+        units = "K"
+        n = 10000
+        u = random.random(n)
+
+        simm, simscale = 2, 1
+        xd = norm(loc=simm, scale=simscale)
+        x = xd.ppf(u)
+
+        attrs = {"units": units, "kind": kind}
+
+        hist = sim = timelonlatseries(x, attrs=attrs)
+        hist = convert_units_to(hist, "degC")
+        ref = hist.copy(deep=True)
+        refm, refscale = 3, 2.5
+        ref = (ref - ref.mean(dim="time")) * refscale / ref.std(dim="time") + refm
+        ref = ref.assign_attrs(attrs)
+        vs = VarianceScaling.train(ref, hist, group="time")
+        np.testing.assert_allclose(vs.ds.scaling.values, [refscale / simscale], atol=0.02)
+        np.testing.assert_allclose(vs.ds.offset.values, [refm - simm * refscale / simscale], atol=0.02)
+        p = vs.adjust(sim)
+        np.testing.assert_array_almost_equal(p, ref)
 
 
 @pytest.mark.slow
@@ -851,38 +871,34 @@ class TestQDM:
         pu1 = ref.ppf(u1) * sim.ppf(u1) / hist.ppf(u1)
         pdf = np.diff(u1) / np.diff(pu1)
 
-        mean = trapezoid(pdf * pu, pu)
-        mom2 = trapezoid(pdf * pu**2, pu)
+        mean = np.trapezoid(pdf * pu, pu)
+        mom2 = np.trapezoid(pdf * pu**2, pu)
         _std = np.sqrt(mom2 - mean**2)  # noqa: F841 # FIXME: Not used
         bc_sim = scends.scen
         np.testing.assert_almost_equal(bc_sim.mean(), 41.5, 1)
         np.testing.assert_almost_equal(bc_sim.std(), 16.7, 0)
 
-    @pytest.mark.filterwarnings("ignore:All-nan slice encountered:RuntimeWarning")
     def test_qdm_adjust_rank_window(self):
-        def _daily_series(start, periods, offset=0):
-            time = xr.date_range(start, periods=periods, calendar="noleap", use_cftime=True)
-            steps = np.arange(periods)
-            values = 280 + np.sin(2 * np.pi * (steps % 365) / 365) + 0.01 * steps + offset
-            return xr.DataArray(values, dims="time", coords={"time": time}, attrs={"units": "K"})
+        rng = np.random.default_rng(0)
+        # TODO: transform this in fixture
 
-        hist = _daily_series("2001-01-01", 2 * 365)
-        ref = hist + 2
-        ref.attrs["units"] = "K"
-        sim = _daily_series("2003-01-01", 365, offset=1)
+        def pr(pwet, k, scale, start, periods):
+            t = xr.date_range(start=start, periods=periods, freq="D")
+            v = rng.gamma(k, scale, t.size) * (rng.random(t.size) < pwet)
+            return xr.DataArray(v, dims="time", coords={"time": t}, attrs={"units": "mm/d"})
+
+        ref, hist = pr(1, 0.7, 8.0, "2001-01-01", 365 * 2), pr(1, 0.6, 10.0, "2001-01-01", 365 * 2)
+        sim = pr(1, 0.6, 10.0, "2003-01-01", 365 * 1)
         group = Grouper("time.dayofyear", window=31)
+        QDM = QuantileDeltaMapping.train(ref, hist, kind="*", group=group, nquantiles=10)
 
-        QDM = QuantileDeltaMapping.train(ref, hist, kind="+", group=group, nquantiles=10)
-
-        with pytest.warns(
-            DeprecationWarning,
-            match="same window as used in the training.*will be deprecated in",
-        ):
-            scen_default = QDM.adjust(sim)
-        assert bool(np.isnan(scen_default).all())
+        # this now works even with only value in the group, so no errors
+        scen_default = QDM.adjust(sim, rank_window=False)
 
         scen_window = QDM.adjust(sim, rank_window=True)
-        assert bool(np.isfinite(scen_window).all())
+
+        # but this gives different values
+        assert not np.allclose(scen_window, scen_default)
 
         with set_options(extra_output=True):
             out = QDM.adjust(sim, rank_window=True)
@@ -1082,7 +1098,10 @@ class TestQM:
         EmpiricalQuantileMapping._allow_diff_training_times = False
         assert (ds.af == ds_fut.af).all()
 
+    @pytest.mark.requires_xclim
     def test_jitter_under_thresh(self, gosset):
+        xcu = pytest.importorskip("xclim.core.units")
+
         thr = "0.01 mm/d"
         ref, hist = (
             xr.open_dataset(
@@ -1093,7 +1112,7 @@ class TestQM:
             .pr
             for file in ["ahccd_1950-2013.nc", "CanESM2_1950-2100.nc"]
         )
-        with xclim.core.units.units.context("hydro"):
+        with xcu.units.context("hydro"):
             np.random.seed(42)
             af_jit_inside = EmpiricalQuantileMapping.train(ref, hist, jitter_under_thresh_value=thr, group="time").ds.af
 

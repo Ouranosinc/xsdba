@@ -5,12 +5,68 @@ Changelog
 `Unreleased <https://github.com/Ouranosinc/xsdba>`_ (latest)
 ------------------------------------------------------------
 
-Contributors: Gabriel Rondeau-Genesse (:user:`RondeauG`), Éric Dupuis (:user:`coxipi`).
+Contributors: Trevor James Smith (:user:`Zeitsperre`), Éric Dupuis (:user:`coxipi`).
+
+Changes
+^^^^^^^
+* `xsdba` no longer has the `extras` recipe (``xsdba[extras]``). Instead, it now offers three new recipes (all are installed when using ``xsdba[all]``). (:pull:`340`):
+    * ``dotc``: For 'dOTC' functionality support.
+    * ``optimization``: For optional mathematical optmimization libraries.
+    * ``xclim``: For compatible version of `xclim`.
+* The unused CLI entrypoint and module (`cli.py`) has been removed. Additionally, dependencies `rich` and `typer` have been made redundant and are no longer core dependencies. (:pull:`340`).
+
+Fixes
+^^^^^
+* When attempting to star import or call functions from modules dependent on `xclim`, `xsdba` will now raise an ``ImportError`` with a specific descriptive message. (:pull:`340`).
+* ``xsdba.properties.mininimum`` has been renamed to ``xsdba.properties.minimum``. (:pull:`340`).
+
+Internal changes
+^^^^^^^^^^^^^^^^
+* The testing suite can now be run without `xclim`. Affected tests are now guarded with `pytest.importorskip("xclim")` and `pytest.mark.requires_xclim`. (:pull:`340`).
+* `tox.toml` has been adjusted to run build tests without `xclim` by default. (:pull:`340`).
+* ``xsdba.testing.utils`` has been adjusted to more closely align with safer conventions used in `xclim`. (:pull:`340`):
+    * `pooch` is now only imported if a function requiring it is called.
+    * Typing of functions is now more accurate.
+    * A new convenience function ``open_dataset`` (for opening testing datasets) has been added for example scripts.
+* Documentation adjustments:
+    * The documentation on ReadTheDocs no longer installs the `dev` dependency group (dependencies were unused). (:pull:`340`).
+    * Uniformize the use of latex mathematical operators in mathematical expressions. (:pull:`343`).
+* The `xclim` migration page has been updated to reflect changes made in the recent v1.0 release. (:pull:`344`).
+
+.. _changes_0.8.0:
+
+`v0.8.0 <https://github.com/Ouranosinc/xsdba/tree/0.8.0>`_ (2026-11-16)
+-----------------------------------------------------------------------
+
+Contributors: Gabriel Rondeau-Genesse (:user:`RondeauG`), Éric Dupuis (:user:`coxipi`), Mark Morrissey (:user:`klemmeri`), Trevor James Smith (:user:`Zeitsperre`).
+
+Changes
+^^^^^^^
+* New property: ``xsdba.properties.thresholded_quantile``. (:pull:`304`).
+* Make ``xsdba.properties`` compatible with `xclim >=1.0`. (:pull:`304`).
+* New groups that generalize seasons (season starting at any possible month, or with a duration of six months) can now be given in properties and measures. (:pull:`304`).
 
 Fixes
 ^^^^^
 * ``xsdba.measures.circular_bias`` was fixed, the previous implementation gave the wrong sign in some cases. (:issue:`307`, :pull:`308`).
 * Fix handling of cases including nan values in ``xsdba.properties.decorrelation_length`` and ``xsdba.properties.spatial_correlogram``. (:pull:`308`).
+* ``xsdba.QuantileDeltaMapping`` now correctly handles the computation of ranks where there are tied values. (:issue:`326`, :pull:`329`).
+
+Breaking changes
+^^^^^^^^^^^^^^^^
+* Many arguments name in ``xsdba.properties`` have been changed to reflect the nomenclature in `xclim` v1.0; This includes changes where ``op`` is either renamed as `statistic` or `condition`, depending on the context. (:pull:`304`).
+* Python3.10 support has been officially dropped. (:pull:`332`).
+
+Internal changes
+^^^^^^^^^^^^^^^^
+* `scipy` is pinned below 1.18 as ``scipy.stats.rankdata`` with method "max" now outputs 'float' instead of 'int'. The pin will be removed when the problem is handled upstream in SBCK. (:pull:`308`).
+* New sub-module ``xsdba.calendar`` which moves code from ``xsdba.base``. (:pull:`304`).
+* Ranking functions using `bottleneck` were rewritten with a custom numba function to avoid dependency on bottleneck. (:issue:`288`, :issue:`326`, :issue:`327`, :pull:`329`).
+* Linting and deployment workflows now run `dist` file metadata checks using `twine`. (:pull:`309`).
+* Updated the cookiecutter template to the latest version. (:pull:`332`):
+    * Python CI dependencies are now found under the ``.github`` directory.
+    * AI policies have been updated to be more in sync with those of other Ouranos projects.
+    * Release documentation has been updated to reflect current practices.
 
 .. _changes_0.7.0:
 
@@ -26,6 +82,7 @@ Changes
 * New example in notebook `advanced_example.ipynb` showing how to use spectral utils (``xsdba.processing.spectral_filter`` and ``xsdba.properties.spectral_variance``). (:issue:`247`, :pull:`259`, :pull:`282`).
 * `QuantileDeltaMapping.adjust` now allows using training grouper by setting `rank_window` to `True`. (:issue:`287`, :pull:`288`).
 * ``xsdba.utils.rank`` accepts a new argument: `random_tiebreaking`. If set to `True`, equal values are now ranked with distinct ranks. (:issue:`182`, :pull:`183`).
+* New `VarianceScaling` adjustment method. (:pull:`285`).
 
 Breaking changes
 ^^^^^^^^^^^^^^^^
@@ -107,7 +164,6 @@ Fixes
 * ``xsdba._processing._adapt_freq`` now avoids inserting nans. This was solved using `(dP0 <= 0)| (dP0.isnull())` and not `dP0 < 0` as a condition. (:pull:`239`, :issue:`248`, :pull:`249`).
 * More edge cases and compatibility with `numpy <2.0` were fixed  to ensure ``xsdba.processing.to_additive_space`` does not yield singular values in the log / logit transforms in relation with the machine resolution. (:pull:`194`).
 * ``xsdba.properties.decorrelation_length`` now handles all-nan slices correctly. (:issue:`255`, :pull:`256`).
-
 
 Internal changes
 ^^^^^^^^^^^^^^^^
