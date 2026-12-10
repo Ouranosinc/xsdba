@@ -1728,7 +1728,7 @@ def dotc_adjust(
     return scen.to_dataset()
 
 
-def _bulk_tail_adjust0(ref, hist, sim, scen, nbulk, ntail):
+def _bulk_tail_adjust(ref, hist, sim, scen, nbulk, ntail):
     if nbulk <= 0 or ntail <= 0:
         raise ValueError("`nbulk` and `ntail` must be positive integers")
     ref_v, hist_v = ref[np.isfinite(ref)], hist[np.isfinite(hist)]
@@ -1755,7 +1755,7 @@ def _bulk_tail_adjust0(ref, hist, sim, scen, nbulk, ntail):
 def bulk_tail_adjust(ds, nbulk, ntail, *, dim):
     dim = [dim] if isinstance(dim, str) else dim
     return xr.apply_ufunc(
-        _bulk_tail_adjust0,
+        _bulk_tail_adjust,
         ds.ref,
         ds.hist,
         ds.sim,
