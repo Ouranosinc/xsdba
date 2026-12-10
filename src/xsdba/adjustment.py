@@ -2149,9 +2149,6 @@ else:
                     hist = hist.rename({hist_dim[0]: hist_new_dim})
                     sim = sim.rename({sim_dim[0]: sim_new_dim})
 
-                # ref = ref.chunk({ref_new_dim: -1})
-                # hist = hist.chunk({hist_new_dim: -1})
-                # sim = sim.chunk({sim_new_dim: -1})
                 if multi_dim:
                     input_core_dims = [
                         (ref_new_dim, multi_dim),
