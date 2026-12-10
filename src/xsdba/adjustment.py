@@ -417,7 +417,7 @@ class Adjust(BaseAdjustment):
 
 
 class EmpiricalQuantileMapping(TrainAdjust):
-    """
+    r"""
     Empirical Quantile Mapping bias-adjustment.
 
     Attributes
@@ -823,7 +823,7 @@ class ExtremeValues(TrainAdjust):
 
     .. math::
 
-        \tau = \left(\frac{1}{f}\frac{S - min(S)}{max(S) - min(S)}\right)^p
+        \tau = \left(\frac{1}{f}\frac{S - \min(S)}{\max(S) - \min(S)}\right)^p
 
     Code based on an internal Matlab source and partly ib the `biascorrect_extremes` function of the julia package
     "ClimateTools.jl" :cite:p:`roy_juliaclimateclimatetoolsjl_2021`.
@@ -1508,22 +1508,22 @@ class OTC(Adjust):
     - `normalization = 'standardize'` :
         .. math::
 
-            i_v' = \frac{i_v - mean(i_v)}{std(i_v)} \quad\quad\quad j_v' = \frac{j_v - mean(j_v)}{std(j_v)}
+            i_v' = \frac{i_v - \mathrm{mean}(i_v)}{\mathrm{std}(i_v)} \quad\quad\quad j_v' = \frac{j_v - \mathrm{mean}(j_v)}{\mathrm{std}(j_v)}
 
     - `normalization = 'max_distance'` :
         .. math::
 
-            i_v' = \frac{i_v}{max \{|i_v - j_v|\}} \quad\quad\quad j_v' = \frac{j_v}{max \{|i_v - j_v|\}}
+            i_v' = \frac{i_v}{\max \{|i_v - j_v|\}} \quad\quad\quad j_v' = \frac{j_v}{\max \{|i_v - j_v|\}}
 
         such that
             .. math::
 
-                max \{|i_v' - j_v'|\} = max \{|i_w' - j_w'|\} = 1
+                \max \{|i_v' - j_v'|\} = \max \{|i_w' - j_w'|\} = 1
 
     - `normalization = 'max_value'` :
         .. math::
 
-            i_v' = \frac{i_v}{max\{i_v\}} \quad\quad\quad j_v' = \frac{j_v}{max\{j_v\}}
+            i_v' = \frac{i_v}{\max\{i_v\}} \quad\quad\quad j_v' = \frac{j_v}{\max\{j_v\}}
 
     for variables :math:`v, w`. Default is `'max_distance'`.
 
@@ -2104,8 +2104,9 @@ else:
                     raise ValueError(f"Argument {k} is not optional for SBCK method {cls.sbck.__name__}.")
 
             # TODO: move this to _adjustment?
-            @map_groups(reduces=[Grouper.PROP], scen=[])
+            @map_groups(scen=[Grouper.DIM])
             def _wrap_sbck(ds, *, dim):
+
                 ref, hist, sim = ds.ref, ds.hist, ds.sim
                 og_time = sim.time.copy(deep=True)
                 hist["time"] = ref.time
@@ -2148,10 +2149,9 @@ else:
                     hist = hist.rename({hist_dim[0]: hist_new_dim})
                     sim = sim.rename({sim_dim[0]: sim_new_dim})
 
-                ref = ref.chunk({ref_new_dim: -1})
-                hist = hist.chunk({hist_new_dim: -1})
-                sim = sim.chunk({sim_new_dim: -1})
-
+                # ref = ref.chunk({ref_new_dim: -1})
+                # hist = hist.chunk({hist_new_dim: -1})
+                # sim = sim.chunk({sim_new_dim: -1})
                 if multi_dim:
                     input_core_dims = [
                         (ref_new_dim, multi_dim),
@@ -2182,12 +2182,15 @@ else:
                 out["time"] = og_time
                 return out.to_dataset(name="scen")
 
-            out = _wrap_sbck(xr.Dataset(dict(ref=ref.chunk({"time": -1}), hist=hist.chunk({"time": -1}), sim=sim.chunk({"time": -1}))), group=group)
+            sim_time = sim.time.copy(deep=True)
+            sim["time"] = hist.time
+            out = _wrap_sbck(xr.Dataset(dict(ref=ref, hist=hist, sim=sim)), group=group)
             if bulk_tail_correction:
                 nbulk, ntail = bulk_tail_correction
                 out = bulk_tail_adjust(
                     xr.Dataset(dict(ref=ref.copy(), hist=hist.copy(), sim=sim.copy(), scen=out.scen.copy())), nbulk=nbulk, ntail=ntail, group=group
                 )
+            out["time"] = sim_time
             return out
 
         @staticmethod

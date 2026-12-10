@@ -49,7 +49,7 @@ dependencies = [
   "packaging",
   "pandas >=2.3.0",
   "pint>=0.24.4",
-  "scipy >=1.15.0, <1.18", # TODO: remove upper bound when SBCK is fixed
+  "scipy >=1.15.0",
   "statsmodels >=0.14.6",
   "xarray>=2024.11.0"
 ]
@@ -63,7 +63,8 @@ optimization = [
 ]
 sbck = [
   # The sbck dependency requires the "eigen3"/"libeigen3-dev" package to be installed on the system.
-  "sbck >=1.4.2"
+  "sbck >=1.4.2",
+  "scipy <1.18" # TODO: remove upper bound when SBCK is fixed
 ]
 xclim = [
   "xclim >=1.0.0"
@@ -146,7 +147,7 @@ dev = [
 [tool]
 
 [tool.bumpversion]
-current_version = "0.8.1-dev.0"
+current_version = "0.8.1-dev.2"
 commit = true
 commit_args = "--no-verify"
 tag = false
