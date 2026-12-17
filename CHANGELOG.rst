@@ -21,7 +21,7 @@ Changelog
 `v0.9.0 <https://github.com/Ouranosinc/xsdba/tree/0.9.0>`_ (2026-12-17)
 -----------------------------------------------------------------------
 
-Contributors: Trevor James Smith (:user:`Zeitsperre`), Éric Dupuis (:user:`coxipi`).
+Contributors: Trevor James Smith (:user:`Zeitsperre`), Éric Dupuis (:user:`coxipi`), Pascal Bourgault (:user:`aulemahal`).
 
 Changes
 ^^^^^^^
@@ -50,6 +50,7 @@ Internal changes
     * Uniformize the use of LaTeX mathematical operators in mathematical expressions. (:pull:`343`).
 * The `xclim` migration page has been updated to reflect changes made in the recent v1.0 release. (:pull:`344`).
 * Pin upper bound `scipy <1.18` only for optional `sbck` support (``pip install xsdba[sbck]``). (:pull:`351`).
+* ``matplotlib`` and ``filelock`` removed from the main dependencies, moved to the ``dev`` and ``io`` dependency groups necessary for testing. (:pull:`355`).
 
 .. _changes_0.8.0:
 
