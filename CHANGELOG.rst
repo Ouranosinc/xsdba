@@ -2,19 +2,35 @@
 Changelog
 =========
 
-`Unreleased <https://github.com/Ouranosinc/xsdba>`_ (latest)
-------------------------------------------------------------
+..
+    `Unreleased <https://github.com/Ouranosinc/xsdba>`_ (latest)
+    ------------------------------------------------------------
 
-Contributors: Trevor James Smith (:user:`Zeitsperre`), Éric Dupuis (:user:`coxipi`).
+    Contributors:
+
+    Changes
+    ^^^^^^^
+    * No change.
+
+    Fixes
+    ^^^^^
+    * No change.
+
+.. _changes_0.9.0:
+
+`v0.9.0 <https://github.com/Ouranosinc/xsdba/tree/0.9.0>`_ (2026-12-17)
+-----------------------------------------------------------------------
+
+Contributors: Trevor James Smith (:user:`Zeitsperre`), Éric Dupuis (:user:`coxipi`), Pascal Bourgault (:user:`aulemahal`).
 
 Changes
 ^^^^^^^
-* `xsdba` no longer has the `extras` recipe (``xsdba[extras]``). Instead, it now offers three new recipes (all are installed when using ``xsdba[all]``). (:pull:`340`):
+* `xsdba` no longer has the ``extras`` recipe (``xsdba[extras]``). Instead, it now offers three new recipes (all are installed when using ``xsdba[all]``). (:pull:`340`):
     * ``dotc``: For 'dOTC' functionality support.
     * ``optimization``: For optional mathematical optmimization libraries.
     * ``xclim``: For compatible version of `xclim`.
 * The unused CLI entrypoint and module (`cli.py`) has been removed. Additionally, dependencies `rich` and `typer` have been made redundant and are no longer core dependencies. (:pull:`340`).
-* ``xsdba.MBCn`` now works with different time sizes for `sim`
+* ``xsdba.MBCn`` now works with different time sizes for ``sim``. (:issue:`303`, :pull:`313`).
 
 Fixes
 ^^^^^
@@ -23,17 +39,18 @@ Fixes
 
 Internal changes
 ^^^^^^^^^^^^^^^^
-* The testing suite can now be run without `xclim`. Affected tests are now guarded with `pytest.importorskip("xclim")` and `pytest.mark.requires_xclim`. (:pull:`340`).
-* `tox.toml` has been adjusted to run build tests without `xclim` by default. (:pull:`340`).
+* The testing suite can now be run without `xclim`. Affected tests are now guarded with ``pytest.importorskip("xclim")`` and ``pytest.mark.requires_xclim``. (:pull:`340`).
+* ``tox.toml`` has been adjusted to run build tests without `xclim` by default. (:pull:`340`).
 * ``xsdba.testing.utils`` has been adjusted to more closely align with safer conventions used in `xclim`. (:pull:`340`):
     * `pooch` is now only imported if a function requiring it is called.
     * Typing of functions is now more accurate.
     * A new convenience function ``open_dataset`` (for opening testing datasets) has been added for example scripts.
 * Documentation adjustments:
-    * The documentation on ReadTheDocs no longer installs the `dev` dependency group (dependencies were unused). (:pull:`340`).
-    * Uniformize the use of latex mathematical operators in mathematical expressions. (:pull:`343`).
+    * The documentation on ReadTheDocs no longer installs the ``dev`` dependency group (dependencies were unused). (:pull:`340`).
+    * Uniformize the use of LaTeX mathematical operators in mathematical expressions. (:pull:`343`).
 * The `xclim` migration page has been updated to reflect changes made in the recent v1.0 release. (:pull:`344`).
 * Pin upper bound `scipy <1.18` only for optional `sbck` support (``pip install xsdba[sbck]``). (:pull:`351`).
+* ``matplotlib`` and ``filelock`` removed from the main dependencies, moved to the ``dev`` and ``io`` dependency groups necessary for testing. (:pull:`355`).
 
 .. _changes_0.8.0:
 
