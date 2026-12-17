@@ -69,9 +69,6 @@ xclim = [
 ]
 all = ["xsdba[dotc]", "xsdba[optimization]", "xsdba[sbck]", "xsdba[xclim]"]
 
-[project.scripts]
-xsdba = "xsdba.cli:app"
-
 [project.urls]
 "Homepage" = "https://xsdba.readthedocs.io/"
 "Changelog" = "https://xsdba.readthedocs.io/en/stable/changelog.html"
