@@ -7,7 +7,6 @@ dependencies:
 - cf_xarray >=0.10.0 # not sure if we need to be that strict
 - cftime >=1.4.1
 - dask >=2024.8.1
-- filelock >=4.3.0
 - importlib-metadata != 8.7.0 # conda-forge version is broken
 - jsonpickle >=3.1.0
 - numba >=0.61.2
