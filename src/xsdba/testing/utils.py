@@ -17,7 +17,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlparse
 from urllib.request import urlretrieve
 
-from filelock import FileLock
 from packaging.version import Version
 from xarray import Dataset
 from xarray import open_dataset as _open_dataset
@@ -53,6 +52,7 @@ HAS_POOCH = bool(ilu.find_spec("pooch"))
 default_testdata_cache: Path | None
 if HAS_POOCH:
     import pooch
+    from filelock import FileLock
 
     default_testdata_cache = Path(pooch.os_cache("xclim-testdata"))
     """Default location for the testing data cache."""
@@ -228,8 +228,7 @@ def gosset(
     """
     if not HAS_POOCH:
         raise ImportError(
-            "The `pooch` package is required to fetch the xclim testing data. "
-            "You can install it with `pip install pooch` or `pip install xclim[dev]`."
+            "The `pooch` package is required to fetch the xclim testing data. You can install it with `python -m pip install --group io`."
         )
     import pooch  # pylint: disable=import-outside-toplevel
 
@@ -329,6 +328,11 @@ def gather_testing_data(
     _cache_dir: str | os.PathLike[str] | None = TESTDATA_CACHE_DIR,
 ):
     """Gather testing data across workers."""
+    if not HAS_POOCH:
+        raise ImportError(
+            "The `pooch` and `filelock` packages are required to fetch the xclim testing data. "
+            "You can install them with `python -m pip install --group io`."
+        )
     if _cache_dir is None:
         raise ValueError(
             "The cache directory must be set. Please set the `cache_dir` parameter or the `XSDBA_TESTDATA_CACHE_DIR` environment variable."

@@ -7,7 +7,6 @@ dependencies:
 - cf_xarray >=0.10.0 # not sure if we need to be that strict
 - cftime >=1.4.1
 - dask >=2024.8.1
-- filelock >=4.3.0
 - importlib-metadata != 8.7.0 # conda-forge version is broken
 - jsonpickle >=3.1.0
 - numba >=0.61.2
@@ -32,11 +31,13 @@ dependencies:
 - codespell >=2.4.3
 - coverage >=7.5.0
 - deptry >=0.25.1
+- filelock >=4.3.0
 - flake8 >=7.3.0
 - flake8-rst-docstrings >=0.4.0
 - flit >=4.0,<5.0
 - h5netcdf
 - h5py
+- matplotlib >=3.10.0
 - mypy >=2.3.0
 - numpydoc >=1.10.0
 - pip >=26.0.1
@@ -50,5 +51,4 @@ dependencies:
 - tox-gh >=1.7.1
 - vulture >=2.15
 - watchdog >=6.0.0
-- matplotlib >=3.10.0
 - yamllint >=1.35.1
