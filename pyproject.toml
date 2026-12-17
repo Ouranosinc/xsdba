@@ -244,7 +244,7 @@ ignore_notebooks = true
 "sbck" = "SBCK"
 
 [tool.deptry.per_rule_ignores]
-DEP004 = ["fastnanquantile", "ot", "matplotlib", "pooch", "SBCK", "xclim"]
+DEP004 = ["fastnanquantile", "filelock", "ot", "matplotlib", "pooch", "SBCK", "xclim"]
 
 [tool.flit.sdist]
 include = [
