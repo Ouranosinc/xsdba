@@ -9,7 +9,7 @@ xsdba: Statistical Downscaling and Bias Adjustment library
 +----------------------------+-----------------------------------------------------+
 | Open Source                | |license| |ossf-score| |zenodo|                     |
 +----------------------------+-----------------------------------------------------+
-+| Coding Standards          | |ruff| |prek| |pre-commit-ci| |zizmor| |ossf-bp|    |
+| Coding Standards           | |ruff| |prek| |pre-commit-ci| |zizmor| |ossf-bp|    |
 +----------------------------+-----------------------------------------------------+
 | Development Status         | |status| |build| |coveralls|                        |
 +----------------------------+-----------------------------------------------------+
