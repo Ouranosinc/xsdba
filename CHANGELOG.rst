@@ -2,19 +2,19 @@
 Changelog
 =========
 
-..
-    `Unreleased <https://github.com/Ouranosinc/xsdba>`_ (latest)
-    ------------------------------------------------------------
+`Unreleased <https://github.com/Ouranosinc/xsdba>`_ (latest)
+------------------------------------------------------------
 
-    Contributors:
+Contributors: Trevor James Smith (:user:`Zeitsperre`).
 
-    Changes
-    ^^^^^^^
-    * No change.
+Changes
+^^^^^^^
+* No change.
 
-    Fixes
-    ^^^^^
-    * No change.
+Fixes
+^^^^^
+* Fixed a typo in the ``README.rst`` that broke the formatting on PyPI. (:pull:`356`).
+* Removed the now-broken CLI entrypoint for `xsdba` from the package configuration. (:pull:`357`).
 
 .. _changes_0.9.0:
 
