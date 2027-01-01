@@ -12,9 +12,9 @@ anyio==4.14.2 \
     --hash=sha256:9f505dda5ac9f0c8309b5e8bd445a8c2bf7246f3ce950121e45ea15bc41d1494 \
     --hash=sha256:cfa139f3ed1a23ee8f88a145ddb5ac7605b8bbfd8592baacd7ce3d8bb4313c7f
     # via httpx2
-astroid==4.3.4 \
-    --hash=sha256:2bcd0d02648a443a4b818c952c3550091989daefac3c12d3b83b2289482e0818 \
-    --hash=sha256:d515a105722b72098bbe82d430d65e635f742b6cbac3bdfaf8b7c188b87c5e39
+astroid==4.4.3 \
+    --hash=sha256:468b3da77fa943c0bf9c0c5f7cf8efd64915562b59e5a255bb4999020739cbbf \
+    --hash=sha256:c373ea37afae5a2cb9cffab53bcfa1f57b9651eef951186281342883e48e5595
     # via pylint
 backports-tarfile==1.2.0 \
     --hash=sha256:77e284d754527b01fb1e6fa8a1afe577858ebe4e9dad8919e34c862cb399bc34 \
@@ -629,9 +629,9 @@ pygments==2.20.0 \
     # via
     #   readme-renderer
     #   rich
-pylint==4.1.3 \
-    --hash=sha256:9928603068edfa0d1a3c167f174b099d4b97c3db75d32d0fcdd029770b4713a9 \
-    --hash=sha256:a85357cae24f33ad8d86c8f3daaa92c600ae4012b54a57299cee76000e9364cf
+pylint==4.2.1 \
+    --hash=sha256:a3ef6a6e0d8028dcc89ca7226e4e52dafd3d1c9fd713142be9e8aeaa1e54bd0f \
+    --hash=sha256:fe86f1ba4647f6b43bd541f19029c2d3cf0ee96104eff96949dc46626c5da983
     # via -r requirements_ci.in
 pyproject-api==1.10.0 \
     --hash=sha256:40c6f2d82eebdc4afee61c773ed208c04c19db4c4a60d97f8d7be3ebc0bbb330 \
