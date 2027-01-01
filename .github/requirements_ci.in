@@ -10,4 +10,4 @@ tomli==2.5.0
 tox-gh==1.9.3
 tox==4.67.13
 twine==7.0.0
-virtualenv==21.15.6
+virtualenv==21.19.0
